@@ -1,0 +1,47 @@
+---
+title: "limpieza 2"
+author: "Ángel Darío Marroquín -"
+date: "2025-10-10"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+
+```{r}
+df <- read.csv("C:/Users/angel/OneDrive/Escritorio/R/Probabilidad bloque/Reto/Bases de datos/Todos.csv")
+colnames(df)
+
+# Eliminar filas con NA
+df <- na.omit(df)
+
+# Convertir columnas a tipos adecuados
+df$entidad <- as.factor(df$entidad)
+df$sexo <- as.factor(df$sexo)
+df$edad <- as.numeric(df$edad)
+df$nivel <- as.numeric(df$nivel)
+df$año <- as.numeric(df$año)
+
+# Filtrar edades fuera de rango y sexo inválido
+df <- df[df$edad >= 0 & df$edad <= 120, ]
+df$sexo <- factor(df$sexo, levels=c(1,2), labels=c("H","M"))
+
+
+# Filtrar filas donde nivel no sea 99
+df <- df[df$nivel != 99, ]
+
+estados <- c("Aguascalientes","Baja California","Baja California Sur","Campeche",
+             "Coahuila","Colima","Chiapas","Chihuahua","Ciudad de México","Durango",
+             "Guanajuato","Guerrero","Hidalgo","Jalisco","Edo. México","Michoacán",
+             "Morelos","Nayarit","Nuevo León","Oaxaca","Puebla","Querétaro",
+             "Quintana Roo","San Luis Potosí","Sinaloa","Sonora","Tabasco",
+             "Tamaulipas","Tlaxcala","Veracruz","Yucatán","Zacatecas")
+df$entidad <- estados[df$entidad]
+df$entidad <- as.factor(df$entidad)
+df <- df[!is.na(df$entidad) & !is.na(df$sexo) & !is.na(df$edad) & !is.na(df$nivel) & !is.na(df$año), ]
+
+write.csv(df, "C:/Users/angel/OneDrive/Escritorio/R/Probabilidad bloque/Reto/Bases de datos/BaseLimpia.csv", row.names=FALSE)
+
+```

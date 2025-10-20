@@ -1,0 +1,259 @@
+---
+title: "Probabilidad Binomial"
+author: "Ángel Darío Marroquín Escobedo"
+date: "2025-09-24"
+output:
+  html_document: default
+  pdf_document: default
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r}
+library(readr)
+library(dplyr)
+library(purrr)
+
+
+
+
+# carga de bases de datos
+Datos19 <- file.path(
+  "C:/Users/angel/OneDrive/Escritorio/R/Probabilidad bloque/Reto",
+  "Bases de datos",
+  "Datos_molec_2019-1.CSV"
+)
+Datos20 <- file.path(
+  "C:/Users/angel/OneDrive/Escritorio/R/Probabilidad bloque/Reto",
+  "Bases de datos",
+  "Datos_molec_2020-1.CSV"
+)
+Datos21 <- file.path(
+  "C:/Users/angel/OneDrive/Escritorio/R/Probabilidad bloque/Reto",
+  "Bases de datos",
+  "Datos_molec_2021-1.CSV"
+)
+Datos22 <- file.path(
+  "C:/Users/angel/OneDrive/Escritorio/R/Probabilidad bloque/Reto",
+  "Bases de datos",
+  "Datos_molec_2022-1.CSV"
+)
+Datos23 <- file.path(
+  "C:/Users/angel/OneDrive/Escritorio/R/Probabilidad bloque/Reto",
+  "Bases de datos",
+  "Datos_molec_2023-1.CSV"
+)
+Datos24 <- file.path(
+  "C:/Users/angel/OneDrive/Escritorio/R/Probabilidad bloque/Reto",
+  "Bases de datos",
+  "Datos_molec_2024-1.CSV"
+)
+
+archivos <- list(Datos19,Datos20,Datos21,Datos22,Datos23,Datos24)
+
+
+
+# Columnas a conservar
+cols_necesarias <- c(
+  "entidad","sexo","edad","nivel",
+  "p1","p2","p3_1","p4","p5",
+  "p26","p30","p31","p32",
+  "p34_1","p34_2","p34_3","p34_3_1","p34_4",
+  "p34_4_1","p35","p36_4"
+)
+
+
+
+# Leer, filtrar columnas y agregar columna año
+datasets <- list()
+for(i in seq_along(archivos)){
+  nombre <- names(archivos)[i]
+  año <- 2018 + i  # 2019→1, 2020→2, etc.
+  df <- read_csv(archivos[[i]], show_col_types = FALSE)
+
+  cols_existentes <- intersect(cols_necesarias, names(df))
+  df <- df %>% select(all_of(cols_existentes))
+  df <- df %>% mutate(año=año)
+  datasets[[i]] <- df
+}
+
+# Poner nombres de estados a los códigos 1..32
+estados <- c("Aguascalientes","Baja California","Baja California Sur","Campeche",
+             "Coahuila","Colima","Chiapas","Chihuahua","Ciudad de México","Durango",
+             "Guanajuato","Guerrero","Hidalgo","Jalisco","Edo. México","Michoacán",
+             "Morelos","Nayarit","Nuevo León","Oaxaca","Puebla","Querétaro",
+             "Quintana Roo","San Luis Potosí","Sinaloa","Sonora","Tabasco",
+             "Tamaulipas","Tlaxcala","Veracruz","Yucatán","Zacatecas")
+df$entidad <- factor(df$entidad, levels = 1:32, labels = estados)
+cnt <- sort(table(df$entidad), decreasing = TRUE)
+
+barplot(cnt,
+        main = "Frecuencia por entidad",
+        xlab = "Entidad",
+        ylab = "Número de registros",
+        las = 2,          
+        cex.names = 0.4)    
+for(i in seq_along(datasets)){
+  cat("Columnas dataset", i, ":", names(datasets[[i]]), "\n\n")
+}
+
+
+
+```
+
+
+
+```{r Datasets}
+datasets <- list()
+for(i in seq_along(archivos)){
+  nombre <- names(archivos)[i]
+  año <- 2018+i
+  
+  df <- readr::read_csv(archivos[[i]], show_col_types=FALSE)
+
+  cols_existentes <- intersect(cols_necesarias, names(df))
+  df <- dplyr::select(df, all_of(cols_existentes))
+  
+  # asegurar entidad numérica
+  if("entidad" %in% names(df)){
+    df <- dplyr::mutate(df, entidad=as.numeric(entidad))
+  }
+  if("nivel" %in% names(df)){
+    df <- df %>% mutate(
+      nivel = as.character(nivel),
+      nivel = case_when(
+        nivel %in% c("00","0") ~ "0",
+        nivel %in% c("01","1") ~ "1",
+        nivel %in% c("02","2") ~ "2",
+        nivel %in% c("03","3") ~ "3",
+        nivel %in% c("04","4") ~ "4",
+        nivel %in% c("05","5") ~ "5",
+        nivel %in% c("06","6") ~ "6",
+        nivel %in% c("07","7") ~ "7",
+        nivel %in% c("08","8") ~ "8",
+        nivel %in% c("09","9") ~ "9",
+        nivel == "99" ~ "99",
+        TRUE ~ NA_character_
+      )
+    )
+  }
+  df <- dplyr::mutate(df, año=año)
+  datasets[[i]] <- df
+}
+
+# heads
+for(i in seq_along(datasets)){
+  cat("Primeras filas del dataset", i, "\n")
+  print(head(datasets[[i]]))
+  cat("\n---------------------\n\n")
+}
+
+```
+
+```{r datasets_juntos}
+Todos <- bind_rows(datasets)
+dim(Todos)
+names(Todos)
+head(Todos)
+write.csv(Todos, "C:/Users/angel/OneDrive/Escritorio/R/Probabilidad bloque/Reto/Bases de datos/Todos.csv", row.names = FALSE)
+colSums(is.na(Todos))
+
+resumen_Todos <- data.frame(
+  variable = names(Todos),
+  tipo = sapply(Todos, class),
+  cantidad_noNA = sapply(Todos, function(x) sum(!is.na(x))),
+  cantidad_NA = sapply(Todos, function(x) sum(is.na(x)))
+)
+
+```
+
+```{r entrevistados}
+# entrevistados por año 
+Todos %>%
+  group_by(año) %>%
+  summarise(entrevistados = n())
+```
+
+```{r Educacion}
+conteos <- table(Todos$nivel)
+total <- sum(conteos)
+porcentajes <- round(100 * conteos / total, 2)
+
+# Mostrar resultados
+cat("Porcentajes por código educativo:\n\n")
+for(cod in names(porcentajes)){
+  desc <- switch(cod,
+                 "0" = "Ninguno",
+                 "1" = "Preescolar",
+                 "2" = "Primaria",
+                 "3" = "Secundaria",
+                 "4" = "Preparatoria",
+                 "5" = "Normal básica",
+                 "6" = "Carrera técnica",
+                 "7" = "Profesional",
+                 "8" = "Maestría",
+                 "9" = "Doctorado",
+                 "99" = "No sabe")
+  valor <- porcentajes[cod]
+  cat(cod, "-", desc, ":", valor, "%\n")
+}
+```
+```{r preguntas importantes}
+#p1 sabe escribir recado
+#p4 cuanto se leyo en ultimos meses
+#p26 tiempo de lectura continua
+library(gt)
+valores <- Todos %>%
+  select(p1, p4, p26)
+summary(valores)
+
+
+tabla <- function(df, var, nombre_var){
+  conteos <- table(df[[var]], useNA = "ifany")
+  porcentajes <- round(100 * conteos / sum(conteos), 2)
+  data.frame(
+    Valor = names(conteos),
+    Conteo = as.numeric(conteos),
+    Porcentaje = as.numeric(porcentajes),
+    stringsAsFactors = FALSE
+  ) %>%
+    gt() %>%
+    tab_header(title = paste("", nombre_var)) %>%
+    fmt_number(columns = vars(Porcentaje), decimals = 2) %>%
+    cols_label(Valor = "Valor", Conteo = "Conteo", Porcentaje = "%")
+}
+
+# Crear tablas
+tabla_p1 <- tabla(Todos, "p1", "¿Usted sabe leer y escribir un recado? (p1)")
+tabla_p4 <- tabla(Todos, "p4", "¿Cuántos libros leyó en los últimos doce meses? (p4)")
+breaks <- seq(0, 480, by = 30)
+labels <- paste(head(breaks, -1), "-", tail(breaks, -1), "min")
+Todos$p26_rango <- cut(Todos$p26, breaks = breaks, labels = labels, include.lowest = TRUE, right = FALSE)
+tabla_p26 <- Todos %>%
+  group_by(p26_rango) %>%
+  summarise(Conteo = n()) %>%
+  ungroup() %>%
+  mutate(Porcentaje = round(100 * Conteo / sum(Conteo), 2)) %>%
+  gt() %>%
+  tab_header(title = "Tiempo de lectura continua (p26)") %>%
+  cols_label(
+    p26_rango = "Rango (min)",
+    Conteo = "Conteo",
+    Porcentaje = "%"
+  )
+
+tabla_p1
+tabla_p4
+tabla_p26
+
+```
+
+
+
+```{r}
+
+
+
+```
